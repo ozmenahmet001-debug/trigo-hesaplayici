@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TrigoMaster: Bilgi Kartlı Sürüm</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f1f2f6;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+        }
+        .container {
+            background-color: white;
+            width: 100%;
+            max-width: 500px;
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+        h2 {
+            text-align: center;
+            color: #3742fa;
+            margin-top: 0;
+        }
+        label {
+            font-weight: 600;
+            color: #2f3542;
+            margin-bottom: 5px;
+            display: block;
+        }
+        select, input {
+            width: 100%;
+            padding: 14px;
+            border: 2px solid #dfe4ea;
+            border-radius: 8px;
+            font-size: 16px;
+            box-sizing: border-box;
+            transition: 0.3s;
+        }
+        select:focus, input:focus {
+            border-color: #3742fa;
+            outline: none;
+        }
+        
+        /* Bilgi Kutusu Tasarımı */
+        .info-box {
+            background-color: #fff4e6;
+            border-left: 5px solid #ffa502;
+            padding: 15px;
+            border-radius: 5px;
+            font-size: 15px;
+            color: #535c68;
+            line-height: 1.5;
+            display: none; /* Başlangıçta gizli */
+        }
+        .info-title {
+            font-weight: bold;
+            color: #e67e22;
+            margin-bottom: 5px;
+            display: block;
+            text-transform: uppercase;
+        }
+
+        button {
+            width: 100%;
+            padding: 15px;
+            background-color: #3742fa;
+            color: white;
+            font-size: 18px;
+            font-weight: bold;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: 0.3s;
+        }
+        button:hover { background-color: #5352ed; }
+        
+        .result-box {
+            background-color: #dff9fb;
+            padding: 20px;
+            border-radius: 8px;
+            text-align: center;
+            border: 1px solid #c7ecee;
+        }
+        .result-label { font-size: 14px; color: #636e72; margin-bottom: 5px;}
+        .result-val {
+            font-size: 28px;
+            font-weight: bold;
+            color: #2d3436;
+        }
+        .error { color: red; font-size: 14px; display: none; margin-top: 5px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>📐 TrigoMaster Pro</h2>
+
+    <div>
+        <label>Elimdeki Değer (Giriş Türü):</label>
+        <select id="inputType">
+            <option value="deg">Derece (Açı)</option>
+            <option value="rad">Radyan (Açı)</option>
+            <option value="val">Sayısal Değer (Oran)</option>
+        </select>
+    </div>
+
+    <div>
+        <label>Değer Giriniz:</label>
+        <input type="number" id="inputValue" placeholder="Örn: 30 veya 0.5" step="any">
+    </div>
+
+    <div>
+        <label>Hesaplanacak Değer (Hedef):</label>
+        <select id="outputType" onchange="ipucuGoster()">
+            <optgroup label="Normal Fonksiyonlar">
+                <option value="sin">Sinüs (sin)</option>
+                <option value="cos">Kosinüs (cos)</option>
+                <option value="tan">Tanjant (tan)</option>
+                <option value="cot">Kotanjant (cot)</option>
+                <option value="sec">Sekant (sec)</option>
+                <option value="csc">Kosekant (csc)</option>
+            </optgroup>
+            <optgroup label="Ters (Arc) Fonksiyonlar">
+                <option value="asin">Arc-Sinüs (arcsin)</option>
+                <option value="acos">Arc-Kosinüs (arccos)</option>
+                <option value="atan">Arc-Tanjant (arctan)</option>
+                <option value="acot">Arc-Kotanjant (arccot)</option>
+            </optgroup>
+        </select>
+    </div>
+
+    <div id="infoBox" class="info-box">
+        <span class="info-title">Bilgi</span>
+        <span id="infoText">Burada matematiksel ipucu görünecek.</span>
+    </div>
+
+    <button onclick="hesapla()">HESAPLA</button>
+
+    <div class="result-box">
+        <div class="result-label">Sonuç</div>
+        <div class="result-val" id="finalResult">-</div>
+        <div class="error" id="errorMsg">Hata mesajı</div>
+    </div>
+</div>
+
+<script>
+    // İpuçları Sözlüğü
+    const ipuclari = {
+        sin: "Sinüs = Karşı Dik Kenar / Hipotenüs",
+        cos: "Kosinüs = Komşu Dik Kenar / Hipotenüs",
+        tan: "Tanjant = Karşı Dik Kenar / Komşu Dik Kenar",
+        cot: "Kotanjant = Komşu Dik Kenar / Karşı Dik Kenar",
+        sec: "Sekant = 1 / Kosinüs (Hipotenüs / Komşu)",
+        csc: "Kosekant = 1 / Sinüs (Hipotenüs / Karşı)",
+        asin: "ArcSinüs: Sinüs değeri verilen bir açıyı bulur. (Sonuç derecedir)",
+        acos: "ArcKosinüs: Kosinüs değeri verilen bir açıyı bulur. (Sonuç derecedir)",
+        atan: "ArcTanjant: Tanjant değeri verilen bir açıyı bulur.",
+        acot: "ArcKotanjant: Kotanjant değeri verilen bir açıyı bulur."
+    };
+
+    // Sayfa açılınca varsayılan ipucunu göster
+    window.onload = ipucuGoster;
+
+    function ipucuGoster() {
+        const hedef = document.getElementById('outputType').value;
+        const kutu = document.getElementById('infoBox');
+        const metin = document.getElementById('infoText');
+        const baslik = kutu.querySelector('.info-title');
+
+        if (ipuclari[hedef]) {
+            kutu.style.display = "block";
+            baslik.innerText = hedef.toUpperCase() + " NEDİR?";
+            metin.innerText = ipuclari[hedef];
+        } else {
+            kutu.style.display = "none";
+        }
+    }
+
+    function hesapla() {
+        const inputType = document.getElementById('inputType').value;
+        const outputType = document.getElementById('outputType').value;
+        let val = parseFloat(document.getElementById('inputValue').value);
+        const errorMsg = document.getElementById('errorMsg');
+        const resultDiv = document.getElementById('finalResult');
+
+        // Hata temizle
+        errorMsg.style.display = "none";
+        resultDiv.innerText = "-";
+
+        if (isNaN(val)) {
+            errorMsg.innerText = "Lütfen geçerli bir sayı giriniz.";
+            errorMsg.style.display = "block";
+            return;
+        }
+
+        // 1. ADIM: Giriş değerini işle (Açıya mı çevireceğiz, Oran olarak mı kalacak?)
+        // Eğer normal fonksiyon (sin, cos vb.) hesaplıyorsak, elimizde AÇI olmalı (Radyan cinsinden).
+        // Eğer Arc fonksiyon hesaplıyorsak, elimizde ORAN (Sayı) olmalı.
+
+        let isArcTarget = outputType.startsWith('a'); // Hedef arcsin, arccos vb. mi?
+        let radyanAci = 0; 
+
+        try {
+            // Eğer hedef Arc ise, girişimiz bir "Sayı/Oran" olmalı.
+            if (isArcTarget) {
+                // Arc fonksiyonları için doğrudan matematik işlemini yapıp sonucu dereceye çevireceğiz.
+                let sonucRadyan = 0;
+                
+                // Eğer kullanıcı "Derece" seçtiyse ama Arc hesaplamak istiyorsa uyaralım veya düzeltelim
+                // Biz varsayalım ki girdiği sayı bir orandır.
+                
+                if (outputType === 'asin') {
+                    if (val < -1 || val > 1) throw "Sinüs değeri -1 ile 1 arasında olmalı!";
+                    sonucRadyan = Math.asin(val);
+                }
+                else if (outputType === 'acos') {
+                    if (val < -1 || val > 1) throw "Kosinüs değeri -1 ile 1 arasında olmalı!";
+                    sonucRadyan = Math.acos(val);
+                }
+                else if (outputType === 'atan') {
+                    sonucRadyan = Math.atan(val);
+                }
+                else if (outputType === 'acot') {
+                    sonucRadyan = Math.atan(1/val);
+                }
+
+                // Sonucu Derece olarak gösterelim (Genelde Arc sonuçları derece istenir)
+                let derece = sonucRadyan * (180 / Math.PI);
+                resultDiv.innerText = derece.toFixed(2) + "°";
+                
+            } else {
+                // Hedef Normal Fonksiyon (Sin, Cos...) ise, Giriş AÇI olmalı.
+                
+                if (inputType === 'deg') {
+                    radyanAci = val * (Math.PI / 180);
+                } else if (inputType === 'rad') {
+                    radyanAci = val;
+                } else if (inputType === 'val') {
+                    // Kullanıcı "Sayısal Değer" seçip "Sinüs" hesaplatamaz. 
+                    // Sayının sinüsü alınır ama genelde bu radyan kabul edilir.
+                    radyanAci = val; // Radyan kabul ediyoruz.
+                }
+
+                let sonuc = 0;
+                if (outputType === 'sin') sonuc = Math.sin(radyanAci);
+                else if (outputType === 'cos') sonuc = Math.cos(radyanAci);
+                else if (outputType === 'tan') sonuc = Math.tan(radyanAci);
+                else if (outputType === 'cot') sonuc = 1 / Math.tan(radyanAci);
+                else if (outputType === 'sec') sonuc = 1 / Math.cos(radyanAci);
+                else if (outputType === 'csc') sonuc = 1 / Math.sin(radyanAci);
+
+                // Çok büyük sayı kontrolü (Tan 90 gibi)
+                if (Math.abs(sonuc) > 10000000) resultDiv.innerText = "Tanımsız (∞)";
+                else resultDiv.innerText = sonuc.toFixed(4);
+            }
+
+        } catch (err) {
+            errorMsg.innerText = err;
+            errorMsg.style.display = "block";
+        }
+    }
+</script>
+
+</body>
+</html>
